@@ -1,21 +1,21 @@
 <div class="dashboard">
-  <header class="dashboard-header">
-    <h1>Dashboard</h1>
-
-    @if (currentUser(); as user) {
-      <div class="user-info">
-        <span>Welcome, {{ user.name }}!</span>
-        <button (click)="logout()" class="btn btn-secondary">Logout</button>
-      </div>
-    }
-  </header>
+  <app-navbar title="Dashboard" />
 
   <main class="dashboard-content">
     <div class="welcome-card">
       <h2>Welcome to Your Dashboard</h2>
       @if (currentUser(); as user) {
         <p>You are logged in as <strong>{{ user.email }}</strong></p>
+        <p>Role: <strong>{{ user.role === 'admin' ? 'Admin' : 'User' }}</strong></p>
+        <p>Age: {{ user.age ?? 'N/A' }}</p>
         <p>Account created: {{ user.createdAt | date:'medium' }}</p>
+
+        <div style="display: flex; gap: 12px; margin-top: 20px;">
+          <a routerLink="/tasks" class="btn btn-primary">Open Tasks</a>
+          @if (user.role === 'admin') {
+            <a routerLink="/users" class="btn btn-secondary">Manage Users</a>
+          }
+        </div>
       }
     </div>
 

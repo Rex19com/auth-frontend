@@ -8,6 +8,9 @@ export interface User {
   id: number;
   name: string;
   email: string;
+  role: 'admin' | 'user';
+  age?: number | null;
+  isVerified?: boolean;
   isActive: boolean;
   createdAt: string;
 }
