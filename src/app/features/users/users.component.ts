@@ -1,203 +1,158 @@
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
+
+import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { NavbarComponent } from '../../shared/navbar/navbar.component';
-import { AuthService, User } from '../../core/services/auth.service';
-import { UserService } from '../../core/services/user.service';
 
 @Component({
   selector: 'app-users',
   standalone: true,
   imports: [CommonModule, FormsModule, NavbarComponent],
   template: `
-    <app-navbar />
+    <app-navbar title="User Management" />
 
-    <div class="min-h-screen bg-slate-50 py-8 px-4">
-      <div class="max-w-6xl mx-auto space-y-6">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <div>
-            <h1 class="text-2xl font-bold text-slate-900">User Management</h1>
-            <p class="text-sm text-slate-500">Manage user roles, account status, and access</p>
+    <main class="page">
+      <div class="card">
+
+        <div class="top">
+          <h2>Directory & Role Controls</h2>
+
+          <div class="actions">
+            <button class="btn primary">Add User</button>
+            <button class="btn" (click)="refresh()">Refresh List</button>
           </div>
-          <button
-            type="button"
-            (click)="loadUsers()"
-            [disabled]="loading()"
-            class="self-start sm:self-auto px-4 py-2 text-sm font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-          >
-            {{ loading() ? 'Refreshing...' : 'Refresh' }}
-          </button>
         </div>
 
-        @if (error()) {
-          <div class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm">
-            {{ error() }}
-          </div>
-        }
+        <p class="counter">
+          {{ users.length }} total · {{ adminCount }} Admin · {{ disabledCount }} Disabled
+        </p>
 
-        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row gap-3">
+        <div class="filters">
           <input
             type="text"
-            [ngModel]="searchQuery()"
-            (ngModelChange)="searchQuery.set($event)"
             placeholder="Search by name or email..."
-            class="flex-1 px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            [(ngModel)]="searchText"
           />
-          <select
-            [ngModel]="roleFilter()"
-            (ngModelChange)="roleFilter.set($event)"
-            class="px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          >
-            <option value="all">All Roles</option>
-            <option value="admin">Admin</option>
-            <option value="user">User</option>
-          </select>
+
+          <div class="tabs">
+            <button
+              *ngFor="let tab of tabs"
+              class="tab"
+              [class.active]="selectedTab === tab"
+              (click)="selectTab(tab)">
+              {{ tab }}
+            </button>
+          </div>
         </div>
 
-        @if (loading()) {
-          <div class="bg-white p-8 rounded-xl border border-slate-200 text-center text-sm text-slate-500">
-            Loading users...
-          </div>
-        } @else if (filteredUsers().length === 0) {
-          <div class="bg-white p-8 rounded-xl border border-slate-200 text-center text-sm text-slate-500">
-            No users found.
-          </div>
-        } @else {
-          <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
-            <table class="w-full text-left border-collapse">
-              <thead>
-                <tr class="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-500 uppercase">
-                  <th class="py-3 px-4">User</th>
-                  <th class="py-3 px-4">Role</th>
-                  <th class="py-3 px-4">Status</th>
-                  <th class="py-3 px-4">Joined</th>
-                  <th class="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-slate-200 text-sm">
-                @for (user of filteredUsers(); track user.id) {
-                  <tr class="hover:bg-slate-50">
-                    <td class="py-3 px-4">
-                      <div class="font-medium text-slate-900">{{ user.name }}</div>
-                      <div class="text-xs text-slate-500">{{ user.email }}</div>
-                    </td>
-                    <td class="py-3 px-4">
-                      <select
-                        [ngModel]="user.role"
-                        (ngModelChange)="changeRole(user, $event)"
-                        [disabled]="user.id === currentUserId()"
-                        class="px-2.5 py-1 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 disabled:opacity-50"
-                      >
-                        <option value="user">user</option>
-                        <option value="admin">admin</option>
-                      </select>
-                    </td>
-                    <td class="py-3 px-4">
-                      <span
-                        class="px-2.5 py-0.5 text-xs font-medium rounded-full"
-                        [ngClass]="
-                          user.isActive
-                            ? 'bg-emerald-100 text-emerald-700'
-                            : 'bg-slate-200 text-slate-700'
-                        "
-                      >
-                        {{ user.isActive ? 'Active' : 'Disabled' }}
-                      </span>
-                    </td>
-                    <td class="py-3 px-4 text-xs text-slate-500">
-                      {{ user.createdAt | date : 'mediumDate' }}
-                    </td>
-                    <td class="py-3 px-4 text-right space-x-2 whitespace-nowrap">
-                      <button
-                        type="button"
-                        (click)="toggleActive(user)"
-                        [disabled]="user.id === currentUserId()"
-                        class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-                      >
-                        {{ user.isActive ? 'Disable' : 'Enable' }}
-                      </button>
-                      <button
-                        type="button"
-                        (click)="deleteUser(user)"
-                        [disabled]="user.id === currentUserId()"
-                        class="px-3 py-1.5 text-xs font-medium rounded-lg bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 disabled:opacity-50"
-                      >
-                        Delete
-                      </button>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        }
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>User</th>
+              <th>Status</th>
+              <th>Role</th>
+              <th>Joined</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            <tr *ngFor="let user of filteredUsers">
+              <td>{{ user.id }}</td>
+              <td>
+                <strong>{{ user.name }}</strong><br>
+                {{ user.email }}
+              </td>
+              <td>{{ user.status }}</td>
+              <td>{{ user.role }}</td>
+              <td>{{ user.joined }}</td>
+              <td>
+                <button class="btn"
+                  (click)="toggleStatus(user)">
+                  {{ user.status === 'Active' ? 'Disable' : 'Enable' }}
+                </button>
+              </td>
+            </tr>
+
+            <tr *ngIf="filteredUsers.length === 0">
+              <td colspan="6" class="empty">
+                No users found.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
       </div>
-    </div>
+    </main>
   `,
+  styles: [`
+    .page { background: #f5f7fb; min-height: calc(100vh - 70px); padding: 40px; }
+    .card { background: #fff; max-width: 1100px; margin: 0 auto; padding: 32px; border-radius: 16px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+    .top { display: flex; justify-content: space-between; align-items: center; }
+    h2 { margin: 0; font-size: 28px; color: #1f2937; }
+    .actions { display: flex; gap: 10px; }
+    .btn { background: #e2e8f0; border: none; padding: 10px 18px; border-radius: 8px; font-weight: 700; cursor: pointer; }
+    .btn.primary { background: #667eea; color: #fff; }
+    .counter { color: #4b5563; margin: 12px 0 24px; }
+    .filters { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 24px; }
+    input { width: 340px; padding: 12px 16px; border: 2px solid #e2e8f0; border-radius: 10px; font-size: 15px; }
+    .tabs { display: flex; gap: 4px; background: #eef2f7; padding: 4px; border-radius: 10px; }
+    .tab { border: none; background: transparent; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+    .tab.active { background: #fff; }
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; color: #6b7280; font-size: 14px; padding: 12px 8px; border-bottom: 1px solid #e5e7eb; }
+    td { padding: 16px 8px; border-bottom: 1px solid #e5e7eb; }
+    .empty { text-align: center; color: #4b5563; padding: 30px; }
+  `]
 })
-export class UsersComponent implements OnInit {
-  private userService = inject(UserService);
-  private authService = inject(AuthService);
+export class UsersComponent {
 
-  users = signal<User[]>([]);
-  loading = signal(false);
-  error = signal<string | null>(null);
+  tabs = ['All', 'Admins', 'Users', 'Disabled'];
+  selectedTab = 'All';
+  searchText = '';
 
-  searchQuery = signal('');
-  roleFilter = signal<'all' | 'admin' | 'user'>('all');
+  users = [
+    { id: 1, name: 'Rex Hipolito', email: 'rex@example.com', role: 'Admin', status: 'Active', joined: '2026-01-10' },
+    { id: 2, name: 'John Doe', email: 'john@example.com', role: 'User', status: 'Active', joined: '2026-02-15' },
+    { id: 3, name: 'Jane Smith', email: 'jane@example.com', role: 'Admin', status: 'Disabled', joined: '2026-03-20' },
+    { id: 4, name: 'Mark Lee', email: 'mark@example.com', role: 'User', status: 'Disabled', joined: '2026-04-05' }
+  ];
 
-  currentUserId = computed(() => this.authService.currentUser()?.id);
+  get adminCount() {
+    return this.users.filter(user => user.role === 'Admin').length;
+  }
 
-  filteredUsers = computed(() => {
-    const q = this.searchQuery().trim().toLowerCase();
-    const role = this.roleFilter();
+  get disabledCount() {
+    return this.users.filter(user => user.status === 'Disabled').length;
+  }
 
-    return this.users().filter((u) => {
-      const matchesRole = role === 'all' || u.role === role;
+  get filteredUsers() {
+    return this.users.filter(user => {
       const matchesSearch =
-        !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q);
-      return matchesRole && matchesSearch;
-    });
-  });
+        user.name.toLowerCase().includes(this.searchText.toLowerCase()) ||
+        user.email.toLowerCase().includes(this.searchText.toLowerCase());
 
-  ngOnInit(): void {
-    this.loadUsers();
-  }
+      const matchesTab =
+        this.selectedTab === 'All' ||
+        (this.selectedTab === 'Admins' && user.role === 'Admin') ||
+        (this.selectedTab === 'Users' && user.role === 'User') ||
+        (this.selectedTab === 'Disabled' && user.status === 'Disabled');
 
-  loadUsers(): void {
-    this.loading.set(true);
-    this.error.set(null);
-
-    this.userService.getUsers().subscribe({
-      next: ({ users }) => {
-        this.users.set(users);
-        this.loading.set(false);
-      },
-      error: (err) => {
-        this.error.set(err.error?.error?.message || 'Failed to load users');
-        this.loading.set(false);
-      },
+      return matchesSearch && matchesTab;
     });
   }
 
-  changeRole(user: User, role: 'admin' | 'user'): void {
-    this.userService.updateUser(user.id, { role }).subscribe({
-      next: () => this.loadUsers(),
-      error: (err) => this.error.set(err.error?.error?.message || 'Failed to update role'),
-    });
+  selectTab(tab: string) {
+    this.selectedTab = tab;
   }
 
-  toggleActive(user: User): void {
-    this.userService.updateUser(user.id, { isActive: !user.isActive }).subscribe({
-      next: () => this.loadUsers(),
-      error: (err) => this.error.set(err.error?.error?.message || 'Failed to update status'),
-    });
+  toggleStatus(user: any) {
+    user.status = user.status === 'Active' ? 'Disabled' : 'Active';
   }
 
-  deleteUser(user: User): void {
-    this.userService.deleteUser(user.id).subscribe({
-      next: () => this.loadUsers(),
-      error: (err) => this.error.set(err.error?.error?.message || 'Failed to delete user'),
-    });
+  refresh() {
+    this.searchText = '';
+    this.selectedTab = 'All';
   }
 }

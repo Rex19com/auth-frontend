@@ -1,338 +1,527 @@
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
+
+import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { NavbarComponent } from '../../shared/navbar/navbar.component';
-import { AuthService } from '../../core/services/auth.service';
-import { Task, TaskPriority, TaskService } from '../../core/services/task.service';
+
+interface Task {
+  id: number;
+  title: string;
+  description: string;
+  priority: string;
+  dueDate: string;
+  status: string;
+}
 
 @Component({
   selector: 'app-tasks',
   standalone: true,
   imports: [CommonModule, FormsModule, NavbarComponent],
+
   template: `
-    <app-navbar />
+    <app-navbar title="Task Management" />
 
-    <div class="min-h-screen bg-slate-50 py-8 px-4">
-      <div class="max-w-5xl mx-auto space-y-6">
-        <!-- Header -->
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <div>
-            <h1 class="text-2xl font-bold text-slate-900">Tasks</h1>
-            <p class="text-sm text-slate-500">
-              {{ isAdmin() ? 'Viewing all tasks across users (Admin)' : 'Manage your personal tasks' }}
-            </p>
-          </div>
-          <button
-            type="button"
-            (click)="loadTasks()"
-            [disabled]="loading()"
-            class="self-start sm:self-auto px-4 py-2 text-sm font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-          >
-            {{ loading() ? 'Refreshing...' : 'Refresh' }}
-          </button>
-        </div>
+    <main class="page">
+      <div class="card">
 
-        <!-- Counters -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-            <p class="text-xs font-medium text-slate-500 uppercase">Total</p>
-            <p class="text-2xl font-bold text-slate-900 mt-1">{{ totalCount() }}</p>
-          </div>
-          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-            <p class="text-xs font-medium text-amber-600 uppercase">Pending</p>
-            <p class="text-2xl font-bold text-amber-600 mt-1">{{ pendingCount() }}</p>
-          </div>
-          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-            <p class="text-xs font-medium text-emerald-600 uppercase">Done</p>
-            <p class="text-2xl font-bold text-emerald-600 mt-1">{{ doneCount() }}</p>
-          </div>
-          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-            <p class="text-xs font-medium text-rose-600 uppercase">High Priority</p>
-            <p class="text-2xl font-bold text-rose-600 mt-1">{{ highPriorityCount() }}</p>
+        <div class="top">
+          <h2>My Tasks</h2>
+
+          <div class="actions">
+            <button class="btn primary" (click)="showForm = !showForm">
+              New Task
+            </button>
+
+            <button class="btn ai" disabled title="AI service not connected">
+              Summarize with AI
+            </button>
+
+            <button class="btn" (click)="refresh()">
+              Refresh
+            </button>
           </div>
         </div>
 
-        <!-- Error / Success Banner -->
-        @if (error()) {
-          <div class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm">
-            {{ error() }}
-          </div>
-        }
+        <p class="counter">
+          {{ tasks.length }} total ·
+          {{ pendingCount }} Pending ·
+          {{ doneCount }} Done ·
+          0 Disabled
+        </p>
 
-        <!-- New Task Form -->
-        <form
-          (ngSubmit)="createTask()"
-          class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4"
-        >
-          <h2 class="text-base font-semibold text-slate-900">New Task</h2>
+        <!-- CREATE TASK FORM -->
+        <div class="form-box" *ngIf="showForm">
 
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div class="sm:col-span-2">
-              <label class="block text-xs font-medium text-slate-600 mb-1">Title *</label>
+          <h3>Create New Task</h3>
+
+          <div class="form-row">
+
+            <div class="field">
+              <label>Title</label>
               <input
                 type="text"
-                name="title"
-                [(ngModel)]="newTitle"
-                required
-                maxlength="150"
                 placeholder="Enter task title..."
-                class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                [(ngModel)]="newTask.title"
               />
             </div>
 
-            <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Priority</label>
-              <select
-                name="priority"
-                [(ngModel)]="newPriority"
-                class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              >
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
+            <div class="field">
+              <label>Priority</label>
+              <select [(ngModel)]="newTask.priority">
+                <option value="Low">Low</option>
+                <option value="Medium">Medium</option>
+                <option value="High">High</option>
               </select>
             </div>
+
+            <div class="field">
+              <label>Due Date (optional)</label>
+              <input
+                type="date"
+                [(ngModel)]="newTask.dueDate"
+              />
+            </div>
+
           </div>
 
-          <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Description (optional)</label>
-            <input
-              type="text"
-              name="description"
-              [(ngModel)]="newDescription"
-              placeholder="Add details..."
-              class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
+          <div class="field description">
+            <label>Description (optional)</label>
+            <textarea
+              placeholder="Add task details..."
+              [(ngModel)]="newTask.description">
+            </textarea>
           </div>
 
-          <div class="flex justify-end">
-            <button
-              type="submit"
-              [disabled]="submitting() || !newTitle.trim()"
-              class="px-4 py-2 text-sm font-medium rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50"
-            >
-              {{ submitting() ? 'Creating...' : '+ Add Task' }}
+          <div class="form-actions">
+            <button class="btn primary" (click)="createTask()">
+              Create Task
+            </button>
+
+            <button class="btn" (click)="cancelForm()">
+              Cancel
             </button>
           </div>
-        </form>
 
-        <!-- Search & Filters -->
-        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <input
-            type="text"
-            [ngModel]="searchQuery()"
-            (ngModelChange)="searchQuery.set($event)"
-            placeholder="Search tasks..."
-            class="px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          />
+          <p class="error" *ngIf="errorMessage">
+            {{ errorMessage }}
+          </p>
 
-          <select
-            [ngModel]="statusFilter()"
-            (ngModelChange)="statusFilter.set($event)"
-            class="px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          >
-            <option value="all">All Statuses</option>
-            <option value="pending">Pending</option>
-            <option value="done">Done</option>
-          </select>
-
-          <select
-            [ngModel]="priorityFilter()"
-            (ngModelChange)="priorityFilter.set($event)"
-            class="px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          >
-            <option value="all">All Priorities</option>
-            <option value="high">High</option>
-            <option value="medium">Medium</option>
-            <option value="low">Low</option>
-          </select>
         </div>
 
-        <!-- Task List -->
-        @if (loading()) {
-          <div class="bg-white p-8 rounded-xl border border-slate-200 text-center text-sm text-slate-500">
-            Loading tasks...
+        <!-- SEARCH AND FILTERS -->
+        <div class="filters">
+
+          <input
+            type="text"
+            placeholder="Search tasks..."
+            [(ngModel)]="searchText"
+          />
+
+          <div class="filter-right">
+
+            <div class="tabs">
+              <button
+                *ngFor="let tab of tabs"
+                class="tab"
+                [class.active]="selectedTab === tab"
+                (click)="selectedTab = tab">
+                {{ tab }}
+              </button>
+            </div>
+
+            <select
+              class="priority-filter"
+              [(ngModel)]="selectedPriority">
+              <option value="All">All Priorities</option>
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+
           </div>
-        } @else if (filteredTasks().length === 0) {
-          <div class="bg-white p-8 rounded-xl border border-slate-200 text-center text-sm text-slate-500">
-            No tasks match your current filters.
-          </div>
-        } @else {
-          <div class="space-y-3">
-            @for (task of filteredTasks(); track task.id) {
-              <div
-                class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-              >
-                <div class="space-y-1">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <span
-                      class="font-semibold text-slate-900"
-                      [class.line-through]="task.status === 'done'"
-                      [class.text-slate-400]="task.status === 'done'"
-                    >
-                      {{ task.title }}
-                    </span>
+        </div>
 
-                    <span
-                      class="px-2 py-0.5 text-xs font-medium rounded-full"
-                      [ngClass]="{
-                        'bg-rose-100 text-rose-700': task.priority === 'high',
-                        'bg-amber-100 text-amber-700': task.priority === 'medium',
-                        'bg-slate-100 text-slate-700': task.priority === 'low'
-                      }"
-                    >
-                      {{ task.priority }}
-                    </span>
+        <!-- TASK LIST -->
+        <div class="task-list">
 
-                    <span
-                      class="px-2 py-0.5 text-xs font-medium rounded-full"
-                      [ngClass]="
-                        task.status === 'done'
-                          ? 'bg-emerald-100 text-emerald-700'
-                          : 'bg-indigo-100 text-indigo-700'
-                      "
-                    >
-                      {{ task.status }}
-                    </span>
-                  </div>
+          <div class="task-item" *ngFor="let task of filteredTasks">
 
-                  @if (task.description) {
-                    <p class="text-sm text-slate-600">{{ task.description }}</p>
-                  }
+            <div class="task-info">
+              <h3>{{ task.title }}</h3>
+              <p>{{ task.description }}</p>
 
-                  <p class="text-xs text-slate-400">
-                    @if (isAdmin() && task.userName) {
-                      <span>Owner: {{ task.userName }} · </span>
-                    }
-                    Created: {{ task.createdAt | date : 'medium' }}
-                  </p>
-                </div>
+              <div class="task-details">
+                <span class="priority" [ngClass]="task.priority.toLowerCase()">
+                  {{ task.priority }}
+                </span>
 
-                <div class="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    (click)="toggleStatus(task)"
-                    class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
-                  >
-                    {{ task.status === 'done' ? 'Mark Pending' : 'Mark Done' }}
-                  </button>
+                <span>{{ task.dueDate || 'No due date' }}</span>
 
-                  <button
-                    type="button"
-                    (click)="deleteTask(task)"
-                    class="px-3 py-1.5 text-xs font-medium rounded-lg bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100"
-                  >
-                    Delete
-                  </button>
-                </div>
+                <span>{{ task.status }}</span>
               </div>
-            }
+            </div>
+
+            <div class="task-actions">
+              <button
+                class="btn"
+                (click)="toggleDone(task)">
+                {{ task.status === 'Done' ? 'Undo' : 'Mark Done' }}
+              </button>
+
+              <button
+                class="btn delete"
+                (click)="deleteTask(task.id)">
+                Delete
+              </button>
+            </div>
+
           </div>
-        }
+
+          <p class="empty" *ngIf="filteredTasks.length === 0">
+            No tasks found. Create a new task to get started.
+          </p>
+
+        </div>
+
       </div>
-    </div>
+    </main>
   `,
+
+  styles: [`
+    .page {
+      background: #f5f7fb;
+      min-height: calc(100vh - 70px);
+      padding: 40px;
+    }
+
+    .card {
+      background: #fff;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 32px;
+      border-radius: 16px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+    }
+
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      flex-wrap: wrap;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 28px;
+      color: #1f2937;
+    }
+
+    .actions, .form-actions, .task-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      background: #e2e8f0;
+      border: none;
+      padding: 12px 18px;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn.primary {
+      background: #667eea;
+      color: #fff;
+    }
+
+    .btn.ai:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .counter {
+      color: #4b5563;
+      margin: 12px 0 24px;
+    }
+
+    .form-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 20px;
+      border-radius: 12px;
+      margin-bottom: 24px;
+    }
+
+    .form-box h3 {
+      margin: 4px 0 14px;
+      color: #374151;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    label {
+      font-weight: 600;
+      color: #374151;
+    }
+
+    input, select, textarea {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #e2e8f0;
+      border-radius: 9px;
+      font-size: 15px;
+      background: white;
+    }
+
+    textarea {
+      min-height: 65px;
+      resize: vertical;
+    }
+
+    .description {
+      margin-top: 8px;
+    }
+
+    .filters {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .filters > input {
+      max-width: 340px;
+    }
+
+    .filter-right {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+      background: #eef2f7;
+      padding: 4px;
+      border-radius: 10px;
+    }
+
+    .tab {
+      border: none;
+      background: transparent;
+      padding: 9px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .tab.active {
+      background: white;
+      color: #667eea;
+    }
+
+    .priority-filter {
+      width: auto;
+    }
+
+    .task-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      padding: 18px 8px;
+      border-bottom: 1px solid #e5e7eb;
+    }
+
+    .task-info h3 {
+      margin: 0 0 8px;
+      color: #1f2937;
+    }
+
+    .task-info p {
+      color: #6b7280;
+      margin: 5px 0 12px;
+    }
+
+    .task-details {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: #6b7280;
+    }
+
+    .priority {
+      font-weight: 700;
+    }
+
+    .priority.high {
+      color: #dc2626;
+    }
+
+    .priority.medium {
+      color: #d97706;
+    }
+
+    .priority.low {
+      color: #16a34a;
+    }
+
+    .delete {
+      color: #dc2626;
+    }
+
+    .empty {
+      text-align: center;
+      color: #4b5563;
+      padding: 50px 0 20px;
+    }
+
+    .error {
+      color: #dc2626;
+      margin-bottom: 0;
+    }
+
+    @media (max-width: 750px) {
+      .page {
+        padding: 15px;
+      }
+
+      .card {
+        padding: 20px;
+      }
+
+      .form-row {
+        grid-template-columns: 1fr;
+        gap: 0;
+      }
+
+      .filters, .filter-right, .task-item {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .filters > input {
+        max-width: none;
+      }
+
+      .task-actions {
+        margin-top: 10px;
+      }
+    }
+  `]
 })
-export class TasksComponent implements OnInit {
-  private taskService = inject(TaskService);
-  private authService = inject(AuthService);
 
-  tasks = signal<Task[]>([]);
-  loading = signal(false);
-  submitting = signal(false);
-  error = signal<string | null>(null);
+export class TasksComponent {
 
-  searchQuery = signal('');
-  statusFilter = signal<'all' | 'pending' | 'done'>('all');
-  priorityFilter = signal<'all' | 'low' | 'medium' | 'high'>('all');
+  showForm = false;
+  searchText = '';
+  selectedTab = 'All';
+  selectedPriority = 'All';
+  errorMessage = '';
 
-  newTitle = '';
-  newDescription = '';
-  newPriority: TaskPriority = 'medium';
+  tabs = ['All', 'Pending', 'Done'];
 
-  isAdmin = computed(() => this.authService.currentUser()?.role === 'admin');
-  totalCount = computed(() => this.tasks().length);
-  pendingCount = computed(() => this.tasks().filter((t) => t.status === 'pending').length);
-  doneCount = computed(() => this.tasks().filter((t) => t.status === 'done').length);
-  highPriorityCount = computed(() => this.tasks().filter((t) => t.priority === 'high').length);
+  tasks: Task[] = [];
 
-  filteredTasks = computed(() => {
-    const q = this.searchQuery().trim().toLowerCase();
-    const status = this.statusFilter();
-    const priority = this.priorityFilter();
+  newTask = {
+    title: '',
+    description: '',
+    priority: 'Medium',
+    dueDate: ''
+  };
 
-    return this.tasks().filter((t) => {
-      const matchesStatus = status === 'all' || t.status === status;
-      const matchesPriority = priority === 'all' || t.priority === priority;
+  get pendingCount() {
+    return this.tasks.filter(t => t.status === 'Pending').length;
+  }
+
+  get doneCount() {
+    return this.tasks.filter(t => t.status === 'Done').length;
+  }
+
+  get filteredTasks() {
+    return this.tasks.filter(task => {
+
       const matchesSearch =
-        !q ||
-        t.title.toLowerCase().includes(q) ||
-        (t.description ?? '').toLowerCase().includes(q) ||
-        (t.userName ?? '').toLowerCase().includes(q);
-      return matchesStatus && matchesPriority && matchesSearch;
-    });
-  });
+        task.title.toLowerCase().includes(this.searchText.toLowerCase()) ||
+        task.description.toLowerCase().includes(this.searchText.toLowerCase());
 
-  ngOnInit(): void {
-    this.loadTasks();
-  }
+      const matchesStatus =
+        this.selectedTab === 'All' ||
+        task.status === this.selectedTab;
 
-  loadTasks(): void {
-    this.loading.set(true);
-    this.error.set(null);
+      const matchesPriority =
+        this.selectedPriority === 'All' ||
+        task.priority === this.selectedPriority;
 
-    this.taskService.getTasks().subscribe({
-      next: (list) => {
-        this.tasks.set(list);
-        this.loading.set(false);
-      },
-      error: (err) => {
-        this.error.set(err.error?.error?.message || 'Failed to load tasks');
-        this.loading.set(false);
-      },
+      return matchesSearch && matchesStatus && matchesPriority;
     });
   }
 
-  createTask(): void {
-    const title = this.newTitle.trim();
-    if (!title) return;
+  createTask() {
 
-    this.submitting.set(true);
-    this.error.set(null);
+    if (!this.newTask.title.trim()) {
+      this.errorMessage = 'Please enter a task title.';
+      return;
+    }
 
-    this.taskService
-      .createTask({
-        title,
-        description: this.newDescription.trim() || null,
-        priority: this.newPriority,
-      })
-      .subscribe({
-        next: () => {
-          this.newTitle = '';
-          this.newDescription = '';
-          this.newPriority = 'medium';
-          this.submitting.set(false);
-          this.loadTasks();
-        },
-        error: (err) => {
-          this.error.set(err.error?.error?.message || 'Failed to create task');
-          this.submitting.set(false);
-        },
-      });
+    const task: Task = {
+      id: Date.now(),
+      title: this.newTask.title.trim(),
+      description: this.newTask.description,
+      priority: this.newTask.priority,
+      dueDate: this.newTask.dueDate,
+      status: 'Pending'
+    };
+
+    this.tasks.push(task);
+
+    this.cancelForm();
+    this.selectedTab = 'All';
+    this.selectedPriority = 'All';
+    this.searchText = '';
   }
 
-  toggleStatus(task: Task): void {
-    const nextStatus = task.status === 'done' ? 'pending' : 'done';
-    this.taskService.updateTask(task.id, { status: nextStatus }).subscribe({
-      next: () => this.loadTasks(),
-      error: (err) => this.error.set(err.error?.error?.message || 'Failed to update task'),
-    });
+  cancelForm() {
+    this.showForm = false;
+    this.errorMessage = '';
+
+    this.newTask = {
+      title: '',
+      description: '',
+      priority: 'Medium',
+      dueDate: ''
+    };
   }
 
-  deleteTask(task: Task): void {
-    this.taskService.deleteTask(task.id).subscribe({
-      next: () => this.loadTasks(),
-      error: (err) => this.error.set(err.error?.error?.message || 'Failed to delete task'),
-    });
+  toggleDone(task: Task) {
+    task.status = task.status === 'Done' ? 'Pending' : 'Done';
+  }
+
+  deleteTask(id: number) {
+    this.tasks = this.tasks.filter(task => task.id !== id);
+  }
+
+  refresh() {
+    this.searchText = '';
+    this.selectedTab = 'All';
+    this.selectedPriority = 'All';
   }
 }
