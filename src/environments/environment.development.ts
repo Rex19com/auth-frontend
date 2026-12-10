@@ -1,6 +1,5 @@
-
 export const environment = {
-  production: false,
-  apiUrl: 'http://localhost:3000/api',
-  frontendUrl: 'http://localhost:4200',
+  production: true,
+  apiUrl: 'https://professional-boilerplate-njrk.onrender.com/api',
+  frontendUrl: 'https://auth-frontend-weld-five.vercel.app',
 };
