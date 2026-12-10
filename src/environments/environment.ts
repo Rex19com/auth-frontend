@@ -1,6 +1,10 @@
 
 export const environment = {
-  production: false,
-  apiUrl: 'http://localhost:3000/api',
+  production: true,
+
+  // Production backend hosted on Render
+  apiUrl: 'https://professional-boilerplate-njkn.onrender.com/api',
+
+  // Temporary URL until Vercel deployment is complete
   frontendUrl: 'http://localhost:4200',
 };
