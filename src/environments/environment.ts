@@ -1,5 +1,6 @@
+
 export const environment = {
-  production: true,
-  apiUrl: 'https://your-api-url.com/api',
-  frontendUrl: 'https://your-frontend-url.com',
+  production: false,
+  apiUrl: 'http://localhost:3000/api',
+  frontendUrl: 'http://localhost:4200',
 };

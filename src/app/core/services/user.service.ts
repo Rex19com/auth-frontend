@@ -12,6 +12,22 @@ export interface UpdateUserPayload {
   isActive?: boolean;
 }
 
+export interface UsersListResponse {
+  users: User[];
+  total: number;
+}
+
+interface UsersApiResponse extends ApiResponse<User[]> {
+  meta?: {
+    total?: number;
+    page?: number;
+    limit?: number;
+    totalPages?: number;
+    hasNextPage?: boolean;
+    hasPrevPage?: boolean;
+  };
+}
+
 @Injectable({ providedIn: 'root' })
 export class UserService {
   private http = inject(HttpClient);
@@ -19,43 +35,42 @@ export class UserService {
   private apiUrl = `${environment.apiUrl}/users`;
 
   private authHeaders(): HttpHeaders {
-    const token = this.auth.currentToken() || localStorage.getItem('auth_token') || '';
+    const token =
+      this.auth.currentToken() || localStorage.getItem('auth_token') || '';
     return new HttpHeaders(token ? { Authorization: `Bearer ${token}` } : {});
   }
 
-  getUsers(page = 1, limit = 50): Observable<{ users: User[]; total: number }> {
+  getUsers(page = 1, limit = 50): Observable<UsersListResponse> {
     const params = new HttpParams().set('page', page).set('limit', limit);
+
     return this.http
-      .get<ApiResponse<[User[], number] | { users?: User[]; total?: number }>>(this.apiUrl, {
+      .get<UsersApiResponse>(this.apiUrl, {
         headers: this.authHeaders(),
         params,
       })
       .pipe(
         map((res) => {
-          const payload = res.data;
-          if (Array.isArray(payload)) {
-            return {
-              users: payload[0] ?? [],
-              total: payload[1] ?? payload[0]?.length ?? 0,
-            };
-          }
-          return {
-            users: payload?.users ?? [],
-            total: payload?.total ?? payload?.users?.length ?? 0,
-          };
+          const users = Array.isArray(res?.data) ? res.data : [];
+          const total =
+            typeof res?.meta?.total === 'number' ? res.meta.total : users.length;
+          return { users, total };
         })
       );
   }
 
   updateUser(id: number, payload: UpdateUserPayload): Observable<User> {
     return this.http
-      .put<ApiResponse<User>>(`${this.apiUrl}/${id}`, payload, { headers: this.authHeaders() })
-      .pipe(map((res) => res.data!));
+      .put<ApiResponse<User>>(`${this.apiUrl}/${id}`, payload, {
+        headers: this.authHeaders(),
+      })
+      .pipe(map((res: any) => (res && 'data' in res ? res.data : res)));
   }
 
   deleteUser(id: number): Observable<void> {
     return this.http
-      .delete<ApiResponse<null>>(`${this.apiUrl}/${id}`, { headers: this.authHeaders() })
+      .delete<ApiResponse<null>>(`${this.apiUrl}/${id}`, {
+        headers: this.authHeaders(),
+      })
       .pipe(map(() => void 0));
   }
 }

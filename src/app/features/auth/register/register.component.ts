@@ -1,6 +1,6 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
@@ -11,6 +11,7 @@ import { AuthService } from '../../../core/services/auth.service';
 export class RegisterComponent implements OnInit {
   private fb = inject(FormBuilder);
   private authService = inject(AuthService);
+  private router = inject(Router);
 
   successMessage = signal<string | null>(null);
 
@@ -49,9 +50,22 @@ export class RegisterComponent implements OnInit {
     this.authService
       .register({ name: name!, email: email!, password: password!, age: age ?? undefined })
       .subscribe({
-        next: (response) => {
-          this.successMessage.set(response.message);
+        next: (response: any) => {
+          // Debug: shows exactly what the service gives this component
+          console.log('REGISTER RESPONSE:', response);
+
+          const token =
+            response?.verificationToken ??
+            response?.data?.verificationToken ??
+            response?.data?.data?.verificationToken;
+
           this.registerForm.reset();
+
+          if (token) {
+            this.router.navigate(['/auth/verify-prompt'], { queryParams: { token } });
+          } else {
+            this.successMessage.set(response?.message ?? 'Registration successful.');
+          }
         },
         error: (err) => console.error('Registration failed:', err),
       });

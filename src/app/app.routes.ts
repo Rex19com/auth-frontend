@@ -18,6 +18,11 @@ export const routes: Routes = [
           import('./features/auth/register/register.component').then(m => m.RegisterComponent),
       },
       {
+        path: 'verify-prompt',
+        loadComponent: () =>
+          import('./features/auth/verify-prompt/verify-prompt.component').then(m => m.VerifyPromptComponent),
+      },
+      {
         path: 'forgot-password',
         loadComponent: () =>
           import('./features/auth/forgot-password/forgot-password.component').then(m => m.ForgotPasswordComponent),

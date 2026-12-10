@@ -16,6 +16,7 @@ export interface User {
 }
 export interface LoginRequest { email: string; password: string; }
 export interface RegisterRequest { name: string; email: string; password: string; age?: number; }
+export interface RegisterResponse { message: string; verificationToken?: string; }
 export interface AuthResponse { token: string; user: User; }
 export interface ApiResponse<T> {
   success: boolean;
@@ -62,12 +63,15 @@ export class AuthService {
       );
   }
 
-  register(data: RegisterRequest): Observable<{ message: string }> {
+  register(data: RegisterRequest): Observable<RegisterResponse> {
     this.loadingSignal.set(true);
     this.errorSignal.set(null);
 
     return this.http
-      .post<ApiResponse<{ message: string; userId: number }>>(`${this.apiUrl}/auth/register`, data)
+      .post<ApiResponse<{ message: string; userId: number; verificationToken?: string }>>(
+        `${this.apiUrl}/auth/register`,
+        data
+      )
       .pipe(
         tap({
           next: () => this.loadingSignal.set(false),
@@ -78,6 +82,8 @@ export class AuthService {
         }),
         map((res) => ({
           message: res.data?.message || res.message || 'Registration successful',
+          // Keep the token so the register page can open the "Verify your email" page
+          verificationToken: res.data?.verificationToken,
         }))
       );
   }
