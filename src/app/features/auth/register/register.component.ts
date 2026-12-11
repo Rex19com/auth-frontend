@@ -1,6 +1,6 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
@@ -11,7 +11,6 @@ import { AuthService } from '../../../core/services/auth.service';
 export class RegisterComponent implements OnInit {
   private fb = inject(FormBuilder);
   private authService = inject(AuthService);
-  private router = inject(Router);
 
   successMessage = signal<string | null>(null);
 
@@ -50,22 +49,12 @@ export class RegisterComponent implements OnInit {
     this.authService
       .register({ name: name!, email: email!, password: password!, age: age ?? undefined })
       .subscribe({
-        next: (response: any) => {
-          // Debug: shows exactly what the service gives this component
-          console.log('REGISTER RESPONSE:', response);
-
-          const token =
-            response?.verificationToken ??
-            response?.data?.verificationToken ??
-            response?.data?.data?.verificationToken;
-
+        next: () => {
+          const sentTo = email!;
           this.registerForm.reset();
-
-          if (token) {
-            this.router.navigate(['/auth/verify-prompt'], { queryParams: { token } });
-          } else {
-            this.successMessage.set(response?.message ?? 'Registration successful.');
-          }
+          this.successMessage.set(
+            `Registration successful! We sent a verification link to ${sentTo}. Please check your Gmail inbox (and Spam folder), then click the link to verify your account.`
+          );
         },
         error: (err) => console.error('Registration failed:', err),
       });
